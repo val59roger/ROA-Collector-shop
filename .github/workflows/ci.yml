@@ -71,3 +71,22 @@ jobs:
       contents: read
       security-events: write
       actions: read
+
+  # =========================================
+  # 3. QUALITY
+  # =========================================
+
+  quality:
+    name: Quality Analysis
+
+    # Attend obligatoirement la réussite de preparation
+    needs: preparation
+
+    uses: $/.github/workflows/quality.yml
+
+    # Transmission du token Sonar
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+    permissions:
+      contents: read

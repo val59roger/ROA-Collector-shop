@@ -1,0 +1,64 @@
+name: Quality - Tests & Code Analysis
+
+# Ce workflow est appelé par ci.yml
+on:
+  workflow_call:
+    secrets:
+      SONAR_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+
+  # =========================================
+  # 1. TESTS JUNIT + SONARQUBE CLOUD
+  # =========================================
+
+  unit-tests:
+    name: JUnit Tests & SonarQube Cloud
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          # Historique complet, nécessaire à SonarQube
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # Compile et lance les tests JUnit des 6 services
+      # (Surefire). Un test en échec fait échouer le job.
+      - name: Run JUnit tests
+        run: ./mvnw -B -ntp verify
+
+      # Rapports de tests, conservés même en cas d'échec
+      - name: Upload test reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: junit-reports
+          path: '**/target/surefire-reports/'
+          retention-days: 7
+          if-no-files-found: error
+
+      # Analyse Sonar : seulement sur main ou sur une Pull Request
+      # venant du même dépôt (pas les forks, qui n'ont pas accès aux secrets).
+      # Réutilise les classes et rapports déjà générés par "verify".
+      # Bloquant : un échec du scan ou du Quality Gate fait échouer le job.
+      - name: SonarQube Cloud Scan
+        if: >
+          github.ref == 'refs/heads/main' ||
+          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        timeout-minutes: 10
+        run: ./mvnw -B -ntp org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751:sonar
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
