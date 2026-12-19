@@ -90,3 +90,19 @@ jobs:
 
     permissions:
       contents: read
+
+  # =========================================
+  # 4. AUDIT
+  # =========================================
+
+  audit:
+    name: Dependency Audit
+
+    # Attend la réussite de quality
+    needs: quality
+
+    uses: $/.github/workflows/audit.yml
+
+    permissions:
+      contents: read
+      pull-requests: read
