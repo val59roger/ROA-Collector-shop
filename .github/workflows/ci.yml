@@ -1,0 +1,60 @@
+# Nom du workflow, affiché dans l'onglet "Actions" de GitHub
+name: CI - Source & Preparation
+
+# Seul ce workflow écoute les événements GitHub
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  # Permet de lancer manuellement le workflow
+  workflow_dispatch:
+
+# Évite les exécutions inutiles en doublon
+concurrency:
+  group: spring-ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+# Permissions minimales par défaut
+permissions:
+  contents: read
+
+jobs:
+
+  # =========================================
+  # 1. SOURCE / PREPARATION
+  # =========================================
+
+  preparation:
+    name: Source & Preparation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Java 21 (même version que le pom.xml)
+      # Le cache Maven est basé sur les pom.xml
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Check Java and Maven versions
+        run: |
+          java -version
+          ./mvnw -v
+
+      # Compile et package les 6 services (sans les tests,
+      # ils sont lancés dans le workflow quality)
+      - name: Build all services
+        run: ./mvnw -B -ntp -DskipTests package
+
