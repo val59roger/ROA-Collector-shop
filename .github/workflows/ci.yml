@@ -106,3 +106,29 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+
+  # =========================================
+  # 5. DOCKER
+  # =========================================
+
+  docker:
+    name: Docker Build & Scan
+
+    # Attend security, quality et audit.
+    # audit est ignoré (skipped) hors Pull Request : la condition
+    # accepte un job ignoré, mais refuse tout échec.
+    needs:
+      - security
+      - quality
+      - audit
+
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+
+    uses: $/.github/workflows/docker.yml
+
+    # Transmission du token Docker Hub
+    secrets:
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+    permissions:
+      contents: read

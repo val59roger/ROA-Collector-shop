@@ -1,0 +1,82 @@
+# Nom du workflow, affiché dans l'onglet "Actions" de GitHub
+name: Docker - Build & Security Scan
+
+on:
+  workflow_call:
+    secrets:
+      DOCKERHUB_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+
+  docker:
+    name: Docker - ${{ matrix.service }}
+    runs-on: ubuntu-latest
+
+    # Une image par service, construites en parallèle
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - Article
+          - Commande
+          - Dashboard
+          - Message
+          - Moderation
+          - Notification
+
+    env:
+      SERVICE: ${{ matrix.service }}
+      DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Nom de l'image en minuscules : <utilisateur>/roa-<service>
+      - name: Compute image name
+        run: echo "IMAGE=${DOCKERHUB_USERNAME}/roa-${SERVICE,,}" >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # Construction sans publication : l'image reste sur le runner
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          build-args: SERVICE=${{ matrix.service }}
+          load: true
+          push: false
+          pull: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+
+      # Scan de l'image : échec sur HIGH/CRITICAL corrigeables
+      - name: Trivy Docker Image Scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ github.sha }}
+          format: table
+          exit-code: '1'
+          severity: HIGH,CRITICAL
+          vuln-type: os,library
+          ignore-unfixed: true
+
+      # Publication seulement depuis main, après les contrôles
+      - name: Login to Docker Hub
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push image
+        if: github.ref == 'refs/heads/main'
+        run: docker push --all-tags "$IMAGE"
