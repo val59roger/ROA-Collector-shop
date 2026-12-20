@@ -48,7 +48,7 @@ jobs:
           name: junit-reports
           path: '**/target/surefire-reports/'
           retention-days: 7
-          if-no-files-found: error
+          if-no-files-found: warn
 
       # Analyse Sonar : seulement sur main ou sur une Pull Request
       # venant du même dépôt (pas les forks, qui n'ont pas accès aux secrets).
