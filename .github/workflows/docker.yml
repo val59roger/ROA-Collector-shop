@@ -20,13 +20,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service:
-          - Article
-          - Commande
-          - Dashboard
-          - Message
-          - Moderation
-          - Notification
+        include:
+          - service: Article
+            port: 8081
+          - service: Commande
+            port: 8082
+          - service: Dashboard
+            port: 8083
+          - service: Message
+            port: 8084
+          - service: Moderation
+            port: 8085
+          - service: Notification
+            port: 8086
 
     env:
       SERVICE: ${{ matrix.service }}
@@ -57,6 +63,30 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.IMAGE }}:latest
+
+      # Démarre le conteneur et vérifie que le service répond "UP"
+      # sur /actuator/health (Spring Actuator)
+      - name: Smoke test (démarrage du conteneur)
+        env:
+          PORT: ${{ matrix.port }}
+        run: |
+          docker run -d --name smoke -p "${PORT}:${PORT}" "${IMAGE}:${GITHUB_SHA}"
+
+          # Spring met quelques secondes à démarrer : jusqu'à 30 essais, 2 s d'écart
+          curl -fsS --max-time 5 --retry 30 --retry-delay 2 --retry-all-errors \
+            -o health.json "http://localhost:${PORT}/actuator/health"
+          cat health.json
+          grep -q '"status":"UP"' health.json
+
+          # Le conteneur doit toujours tourner
+          test "$(docker inspect -f '{{.State.Running}}' smoke)" = "true"
+
+      # Logs affichés même en cas d'échec, puis nettoyage
+      - name: Logs et nettoyage
+        if: always()
+        run: |
+          docker logs smoke || true
+          docker rm -f smoke || true
 
       # Scan de l'image : échec sur HIGH/CRITICAL corrigeables
       - name: Trivy Docker Image Scan
