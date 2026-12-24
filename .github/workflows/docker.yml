@@ -1,0 +1,112 @@
+# Nom du workflow, affiché dans l'onglet "Actions" de GitHub
+name: Docker - Build & Security Scan
+
+on:
+  workflow_call:
+    secrets:
+      DOCKERHUB_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+
+  docker:
+    name: Docker - ${{ matrix.service }}
+    runs-on: ubuntu-latest
+
+    # Une image par service, construites en parallèle
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: Article
+            port: 8081
+          - service: Commande
+            port: 8082
+          - service: Dashboard
+            port: 8083
+          - service: Message
+            port: 8084
+          - service: Moderation
+            port: 8085
+          - service: Notification
+            port: 8086
+
+    env:
+      SERVICE: ${{ matrix.service }}
+      DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Nom de l'image en minuscules : <utilisateur>/roa-<service>
+      - name: Compute image name
+        run: echo "IMAGE=${DOCKERHUB_USERNAME}/roa-${SERVICE,,}" >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # Construction sans publication : l'image reste sur le runner
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          build-args: SERVICE=${{ matrix.service }}
+          load: true
+          push: false
+          pull: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+
+      # Démarre le conteneur et vérifie que le service répond "UP"
+      # sur /actuator/health (Spring Actuator)
+      - name: Smoke test (démarrage du conteneur)
+        env:
+          PORT: ${{ matrix.port }}
+        run: |
+          docker run -d --name smoke -p "${PORT}:${PORT}" "${IMAGE}:${GITHUB_SHA}"
+
+          # Spring met quelques secondes à démarrer : jusqu'à 30 essais, 2 s d'écart
+          curl -fsS --max-time 5 --retry 30 --retry-delay 2 --retry-all-errors \
+            -o health.json "http://localhost:${PORT}/actuator/health"
+          cat health.json
+          grep -q '"status":"UP"' health.json
+
+          # Le conteneur doit toujours tourner
+          test "$(docker inspect -f '{{.State.Running}}' smoke)" = "true"
+
+      # Logs affichés même en cas d'échec, puis nettoyage
+      - name: Logs et nettoyage
+        if: always()
+        run: |
+          docker logs smoke || true
+          docker rm -f smoke || true
+
+      # Scan de l'image : échec sur HIGH/CRITICAL corrigeables
+      - name: Trivy Docker Image Scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ github.sha }}
+          format: table
+          exit-code: '1'
+          severity: HIGH,CRITICAL
+          vuln-type: os,library
+          ignore-unfixed: true
+
+      # Publication seulement depuis main, après les contrôles
+      - name: Login to Docker Hub
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push image
+        if: github.ref == 'refs/heads/main'
+        run: docker push --all-tags "$IMAGE"

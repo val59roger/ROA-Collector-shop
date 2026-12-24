@@ -1,0 +1,40 @@
+# Nom du workflow, affiché dans l'onglet "Actions" de GitHub
+name: Audit - Dependencies Security
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+
+  # =========================================
+  # DEPENDENCY REVIEW
+  # =========================================
+  # Pas d'équivalent à "npm audit" en Maven : l'audit des dépendances
+  # existantes est fait par Trivy (workflow security.yml).
+
+  dependency-review:
+    name: Dependency Review
+
+    # Cette analyse nécessite une Pull Request
+    if: github.event_name == 'pull_request'
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Analyse les changements de dépendances (pom.xml)
+      # entre la branche source et la branche cible
+      - name: Dependency Review
+        uses: actions/dependency-review-action@v5
+        with:
+          # Bloque si une vulnérabilité HIGH ou CRITICAL
+          # est introduite par une nouvelle dépendance
+          fail-on-severity: high

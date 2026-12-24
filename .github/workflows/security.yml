@@ -1,0 +1,158 @@
+# Nom du workflow, affiché dans l'onglet "Actions" de GitHub
+name: Security - DevSecOps Analysis
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  ZIZMOR_VERSION: 1.33.1
+
+jobs:
+
+  # =========================================
+  # 1. GITLEAKS
+  # =========================================
+
+  gitleaks:
+    name: Gitleaks - Secrets Detection
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          # Récupère tout l'historique Git
+          # pour détecter les secrets dans les anciens commits
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Run Gitleaks CLI
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Publication du rapport même si Gitleaks échoue
+      - name: Upload Gitleaks Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-report
+          path: gitleaks-report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # =========================================
+  # 2. CODEQL
+  # =========================================
+
+  codeql:
+    name: CodeQL - SAST
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # java-kotlin couvre le code Java des services Spring
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: java-kotlin
+          build-mode: none
+
+      # Résultats dans l'onglet Security de GitHub
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v4
+
+  # =========================================
+  # 3. TRIVY - CONFIGURATION ET DEPENDANCES
+  # =========================================
+
+  trivy-config:
+    name: Trivy - Configuration & Dependencies
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Rapport JSON complet, non bloquant
+      - name: Generate Trivy Vulnerability Report
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: "fs"
+          output: trivy-report.json
+          format: json
+          scan-ref: .
+          exit-code: 0
+
+      - name: Upload Vulnerability Scan Results
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-report
+          path: trivy-report.json
+          retention-days: 30
+
+      - name: Fail build on High/Critical Vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: "fs"
+          format: table
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: 1
+          skip-setup-trivy: true
+
+      # Dépendances (pom.xml), secrets, configuration, licences
+      - name: Trivy Dependency Scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig,license
+          format: table
+          exit-code: '1'
+          severity: MEDIUM,HIGH,CRITICAL
+          ignore-unfixed: true
+          skip-setup-trivy: true
+
+  # =========================================
+  # 4. ZIZMOR
+  # =========================================
+
+  zizmor:
+    name: Zizmor - GitHub Actions Security
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install the latest version of uv
+        uses: astral-sh/setup-uv@v10.4.0
+
+      - name: Run zizmor
+        run: uvx "zizmor@${ZIZMOR_VERSION}" --format=github .
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -11,8 +11,20 @@
     <groupId>fr.poc</groupId>
     <artifactId>ROA-Collector-Shop</artifactId>
     <version>0.0.1-SNAPSHOT</version>
+    <packaging>pom</packaging>
     <name>ROA-Collector-Shop</name>
     <description>ROA-Collector-Shop</description>
+
+    <!-- Un seul "./mvnw verify" à la racine construit et teste les 6 services -->
+    <modules>
+        <module>Article</module>
+        <module>Commande</module>
+        <module>Dashboard</module>
+        <module>Message</module>
+        <module>Moderation</module>
+        <module>Notification</module>
+    </modules>
+
     <url/>
     <licenses>
         <license/>
@@ -28,6 +40,20 @@
     </scm>
     <properties>
         <java.version>21</java.version>
+        <tomcat.version>11.0.29</tomcat.version>
+
+        <!-- SonarQube Cloud (adapte la clé si ton projet Sonar a un autre nom) -->
+        <sonar.host.url>https://sonarcloud.io</sonar.host.url>
+        <sonar.organization>val59roger</sonar.organization>
+        <sonar.projectKey>val59roger_ROA-Collector-shop</sonar.projectKey>
+        <sonar.projectName>ROA-Collector-shop</sonar.projectName>
+        <sonar.qualitygate.wait>true</sonar.qualitygate.wait>
+        <sonar.qualitygate.timeout>300</sonar.qualitygate.timeout>
+        <sonar.sourceEncoding>UTF-8</sonar.sourceEncoding>
+        <!-- Les classes main() Spring Boot ne sont pas couvertes par les tests -->
+        <sonar.coverage.exclusions>**/*Application.java</sonar.coverage.exclusions>
+
+        <jacoco.version>0.8.13</jacoco.version>
     </properties>
     <dependencies>
         <dependency>
@@ -47,6 +73,26 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

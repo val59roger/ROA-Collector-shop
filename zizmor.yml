@@ -1,0 +1,7 @@
+# Configuration des règles Zizmor
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        # Autorise les tags et les SHA pour toutes les actions
+        "*": ref-pin

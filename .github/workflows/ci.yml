@@ -1,0 +1,134 @@
+# Nom du workflow, affiché dans l'onglet "Actions" de GitHub
+name: CI - Source & Preparation
+
+# Seul ce workflow écoute les événements GitHub
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  # Permet de lancer manuellement le workflow
+  workflow_dispatch:
+
+# Évite les exécutions inutiles en doublon
+concurrency:
+  group: spring-ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+# Permissions minimales par défaut
+permissions:
+  contents: read
+
+jobs:
+
+  # =========================================
+  # 1. SOURCE / PREPARATION
+  # =========================================
+
+  preparation:
+    name: Source & Preparation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Java 21 (même version que le pom.xml)
+      # Le cache Maven est basé sur les pom.xml
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Check Java and Maven versions
+        run: |
+          java -version
+          ./mvnw -v
+
+      # Compile et package les 6 services (sans les tests,
+      # ils sont lancés dans le workflow quality)
+      - name: Build all services
+        run: ./mvnw -B -ntp -DskipTests package
+
+  # =========================================
+  # 2. SECURITY
+  # =========================================
+
+  security:
+    name: Security Analysis
+
+    uses: $/.github/workflows/security.yml
+
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+
+  # =========================================
+  # 3. QUALITY
+  # =========================================
+
+  quality:
+    name: Quality Analysis
+
+    # Attend obligatoirement la réussite de preparation
+    needs: preparation
+
+    uses: $/.github/workflows/quality.yml
+
+    # Transmission du token Sonar
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+    permissions:
+      contents: read
+
+  # =========================================
+  # 4. AUDIT
+  # =========================================
+
+  audit:
+    name: Dependency Audit
+
+    # Attend la réussite de quality
+    needs: quality
+
+    uses: $/.github/workflows/audit.yml
+
+    permissions:
+      contents: read
+      pull-requests: read
+
+  # =========================================
+  # 5. DOCKER
+  # =========================================
+
+  docker:
+    name: Docker Build & Scan
+
+    # Attend security, quality et audit.
+    # audit est ignoré (skipped) hors Pull Request : la condition
+    # accepte un job ignoré, mais refuse tout échec.
+    needs:
+      - security
+      - quality
+      - audit
+
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+
+    uses: $/.github/workflows/docker.yml
+
+    # Transmission du token Docker Hub
+    secrets:
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+    permissions:
+      contents: read

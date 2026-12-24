@@ -1,0 +1,10 @@
+**/target
+.git
+.github
+.idea
+.vscode
+*.iml
+*.md
+.env*
+*-report.json
+.DS_Store

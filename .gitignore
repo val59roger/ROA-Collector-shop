@@ -31,3 +31,19 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Secrets et configuration locale ###
+.env
+.env.*
+
+### Rapports d'outils de sécurité et de qualité ###
+.scannerwork/
+.sonar/
+.trivycache/
+trivy-report.json
+gitleaks-report.json
+*-report.json
+
+### Divers ###
+*.log
+.DS_Store
