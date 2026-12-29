@@ -1,0 +1,11 @@
+# Configuration non secrète, partagée par les 6 services.
+apiVersion: v1 # Version de l'API Kubernetes pour cette ressource.
+kind: ConfigMap # Une liste clé/valeur.
+metadata: # Informations d'identification.
+  name: spring-config # Nom utilisé par les Deployments pour la retrouver.
+  namespace: roa-collector-shop # Rangée dans le namespace du projet.
+data: # Chaque ligne devient une variable d'environnement dans les conteneurs.
+  # Java utilise au maximum 60 % de la mémoire du conteneur pour son tas (heap).
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=60"
+  # Active /actuator/health/liveness et /actuator/health/readiness.
+  MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"

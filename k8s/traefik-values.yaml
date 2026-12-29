@@ -1,0 +1,9 @@
+# Réglages donnés à Helm pour installer Traefik, notre load-balancer d'entrée.
+service: # Le Service Kubernetes placé devant Traefik.
+  spec: # Détails de ce Service.
+    type: NodePort # Ouvre un port sur les nœuds (un cluster local n'a pas de load-balancer cloud).
+ports: # Ports d'écoute de Traefik.
+  web: # L'entrée HTTP.
+    nodePort: 30080 # Même numéro que containerPort dans kind-config.yaml.
+accessLog: # Journal des requêtes reçues.
+  enabled: true # Activé : on verra quel Pod a traité chaque requête.

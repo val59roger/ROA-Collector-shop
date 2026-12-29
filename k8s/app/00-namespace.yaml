@@ -1,0 +1,4 @@
+apiVersion: v1 # Version de l'API Kubernetes pour cette ressource.
+kind: Namespace # Un namespace est un "dossier" qui regroupe des ressources.
+metadata: # Informations d'identification.
+  name: roa-collector-shop # Nom du namespace du projet.

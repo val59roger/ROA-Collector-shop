@@ -1,0 +1,144 @@
+# HorizontalPodAutoscaler (HPA) : ajoute ou retire des Pods selon le CPU.
+# Le premier bloc est commenté ligne par ligne ; les 5 autres ont la même structure.
+apiVersion: autoscaling/v2 # Version 2 de l'API d'autoscaling.
+kind: HorizontalPodAutoscaler # Le pilote automatique du nombre de Pods.
+metadata: # Identité du HPA.
+  name: article # Son nom.
+  namespace: roa-collector-shop # Même namespace que sa cible.
+spec: # Règles d'ajustement.
+  scaleTargetRef: # Ce qu'il faut agrandir ou réduire.
+    apiVersion: apps/v1 # API de la cible.
+    kind: Deployment # Type de la cible.
+    name: article # Nom de la cible.
+  minReplicas: 2 # Toujours au moins 2 Pods (si l'un tombe, l'autre répond).
+  maxReplicas: 4 # Jamais plus de 4 (protège la mémoire du PC).
+  metrics: # Mesures surveillées.
+    - type: Resource # Une ressource du Pod.
+      resource: # Laquelle.
+        name: cpu # Le processeur.
+        target: # Objectif à maintenir.
+          type: Utilization # En pourcentage des "requests".
+          averageUtilization: 70 # 70 % de 200m = 140m en moyenne par Pod.
+  behavior: # Vitesse de réaction.
+    scaleDown: # Règle pour retirer des Pods.
+      stabilizationWindowSeconds: 120 # Attend 2 min de calme avant de réduire.
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: commande
+  namespace: roa-collector-shop
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: commande
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: dashboard
+  namespace: roa-collector-shop
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: dashboard
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: message
+  namespace: roa-collector-shop
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: message
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: moderation
+  namespace: roa-collector-shop
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: moderation
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: notification
+  namespace: roa-collector-shop
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: notification
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120

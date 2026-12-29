@@ -1,0 +1,76 @@
+# Microservice commande : un Deployment (les Pods) puis un Service (leur adresse fixe).
+
+# ===== Deployment : maintient les Pods en vie =====
+apiVersion: apps/v1 # Les Deployments sont dans le groupe d'API "apps".
+kind: Deployment # Objet qui crée, remplace et met à jour des Pods identiques.
+metadata: # Identité du Deployment.
+  name: commande # Son nom (le HPA le désigne par ce nom).
+  namespace: roa-collector-shop # Son namespace.
+spec: # L'état que l'on souhaite obtenir.
+  # Pas de "replicas" ici : c'est le HPA (hpa.yaml) qui choisit le nombre de Pods.
+  selector: # Comment le Deployment reconnaît SES Pods.
+    matchLabels: # Il prend les Pods qui portent ces étiquettes.
+      app: commande # Doit être identique au label du modèle ci-dessous.
+  template: # Modèle servant à fabriquer chaque Pod.
+    metadata: # Identité donnée à chaque Pod.
+      labels: # Étiquettes collées sur le Pod.
+        app: commande # Utilisée par le Deployment ET par le Service.
+    spec: # Contenu du Pod.
+      automountServiceAccountToken: false # L'appli n'a pas à parler à l'API Kubernetes.
+      securityContext: # Sécurité appliquée à tout le Pod.
+        runAsNonRoot: true # Refuse de démarrer en administrateur (root).
+        runAsUser: 10001 # Numéro d'utilisateur (obligatoire car ton Dockerfile utilise un nom).
+      containers: # Liste des conteneurs du Pod (ici un seul).
+        - name: commande # Nom du conteneur.
+          image: roa-commande:v1 # Image construite avec ton Dockerfile.
+          imagePullPolicy: IfNotPresent # Utilise l'image déjà chargée dans Kind.
+          ports: # Ports ouverts par le conteneur.
+            - name: http # Nom donné au port, réutilisé plus bas.
+              containerPort: 8082 # Le server.port de application.properties.
+          envFrom: # Importe des variables d'environnement.
+            - configMapRef: # Depuis une ConfigMap.
+                name: spring-config # Celle de 01-configmap.yaml.
+          resources: # Ce que le conteneur consomme.
+            requests: # Minimum réservé : sert à choisir le nœud.
+              cpu: 200m # 0,2 cœur ; le HPA calcule son pourcentage sur cette valeur.
+              memory: 256Mi # 256 mébioctets réservés.
+            limits: # Maximum autorisé.
+              cpu: "1" # Au plus 1 cœur (utile au démarrage de Spring).
+              memory: 512Mi # Au-delà, le conteneur est tué puis relancé.
+          startupProbe: # "As-tu fini de démarrer ?"
+            httpGet: # La question est posée par une requête HTTP GET.
+              path: /actuator/health/liveness # Adresse fournie par Spring Actuator.
+              port: http # Le port nommé plus haut.
+            periodSeconds: 5 # Une tentative toutes les 5 secondes.
+            failureThreshold: 30 # 30 échecs autorisés, soit 150 s pour démarrer.
+          readinessProbe: # "Peux-tu recevoir des requêtes ?"
+            httpGet: # Requête HTTP GET.
+              path: /actuator/health/readiness # Réponse OK quand Spring est prêt.
+              port: http # Même port.
+            periodSeconds: 5 # Vérifié toutes les 5 secondes ; en échec, plus de trafic.
+          livenessProbe: # "Es-tu toujours vivant ?"
+            httpGet: # Requête HTTP GET.
+              path: /actuator/health/liveness # En échec répété, le conteneur est redémarré.
+              port: http # Même port.
+            periodSeconds: 10 # Vérifié toutes les 10 secondes.
+          securityContext: # Sécurité propre à ce conteneur.
+            allowPrivilegeEscalation: false # Interdit de gagner des droits en cours de route.
+            capabilities: # Pouvoirs système Linux.
+              drop: ["ALL"] # On les retire tous.
+
+--- # Sépare deux ressources dans un même fichier YAML.
+
+# ===== Service : une adresse stable et une répartition entre les Pods =====
+apiVersion: v1 # Version de l'API pour un Service.
+kind: Service # Les Pods changent d'IP, le Service garde le même nom.
+metadata: # Identité du Service.
+  name: commande # Nom DNS dans le cluster : http://commande:8082
+  namespace: roa-collector-shop # Son namespace.
+spec: # Configuration du Service.
+  type: ClusterIP # Accessible uniquement depuis l'intérieur du cluster.
+  selector: # Quels Pods reçoivent le trafic.
+    app: commande # Tous les Pods PRÊTS portant ce label.
+  ports: # Correspondance des ports.
+    - name: http # Nom du port.
+      port: 8082 # Port du Service.
+      targetPort: http # Port du Pod auquel transmettre.

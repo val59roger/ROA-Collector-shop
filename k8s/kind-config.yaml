@@ -1,0 +1,11 @@
+# Décrit le cluster local que Kind va créer (chaque "nœud" est un conteneur Docker).
+kind: Cluster # Type de fichier : une description de cluster Kind.
+apiVersion: kind.x-k8s.io/v1alpha4 # Version du format de ce fichier.
+nodes: # Liste des machines (nœuds) du cluster.
+  - role: control-plane # Le "cerveau" : il reçoit tes commandes et décide où placer les Pods.
+    extraPortMappings: # Ouvre un passage entre ton PC et ce nœud.
+      - containerPort: 30080 # Port du nœud sur lequel Traefik écoutera.
+        hostPort: 8090 # Port sur ton PC : http://localhost:8090
+        protocol: TCP # Protocole du trafic (HTTP repose sur TCP).
+  - role: worker # Première machine qui exécute les Pods.
+  - role: worker # Seconde machine qui exécute les Pods.

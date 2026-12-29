@@ -1,0 +1,76 @@
+# Point d'entrée unique : Traefik reçoit tout et aiguille vers le bon microservice.
+
+# ===== Middleware : retire le préfixe /api/xxx =====
+apiVersion: traefik.io/v1alpha1 # Type ajouté au cluster par Traefik.
+kind: Middleware # Transformation appliquée à une requête au passage.
+metadata: # Identité.
+  name: strip-prefix # Nom cité par l'Ingress.
+  namespace: roa-collector-shop # Namespace du projet.
+spec: # Contenu de la transformation.
+  stripPrefix: # /api/articles/actuator/health devient /actuator/health.
+    prefixes: # Débuts d'URL à retirer.
+      - /api/articles # Retiré avant d'envoyer au service article.
+      - /api/commandes # Retiré avant d'envoyer au service commande.
+      - /api/dashboard # Retiré avant d'envoyer au service dashboard.
+      - /api/messages # Retiré avant d'envoyer au service message.
+      - /api/moderation # Retiré avant d'envoyer au service moderation.
+      - /api/notifications # Retiré avant d'envoyer au service notification.
+
+--- # Séparateur de ressources.
+
+# ===== Ingress : les règles d'aiguillage =====
+apiVersion: networking.k8s.io/v1 # API réseau de Kubernetes.
+kind: Ingress # Règles HTTP appliquées par un contrôleur (ici Traefik).
+metadata: # Identité.
+  name: roa-collector-shop # Nom de l'Ingress.
+  namespace: roa-collector-shop # Namespace du projet.
+  annotations: # Options propres au contrôleur.
+    # Format : <namespace>-<nom du middleware>@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: roa-strip-prefix@kubernetescrd
+spec: # Règles.
+  ingressClassName: traefik # Contrôleur chargé de ces règles.
+  rules: # Liste des règles.
+    - http: # Règle HTTP, quel que soit le nom de domaine.
+        paths: # Liste des chemins.
+          - path: /api/articles # Toute URL commençant ainsi...
+            pathType: Prefix # (comparaison par début de chemin)
+            backend: # ...est envoyée
+              service: # à un Service
+                name: article # celui-ci
+                port: # sur le port
+                  number: 8081 # indiqué.
+          - path: /api/commandes
+            pathType: Prefix
+            backend:
+              service:
+                name: commande
+                port:
+                  number: 8082
+          - path: /api/dashboard
+            pathType: Prefix
+            backend:
+              service:
+                name: dashboard
+                port:
+                  number: 8083
+          - path: /api/messages
+            pathType: Prefix
+            backend:
+              service:
+                name: message
+                port:
+                  number: 8084
+          - path: /api/moderation
+            pathType: Prefix
+            backend:
+              service:
+                name: moderation
+                port:
+                  number: 8085
+          - path: /api/notifications
+            pathType: Prefix
+            backend:
+              service:
+                name: notification
+                port:
+                  number: 8086
