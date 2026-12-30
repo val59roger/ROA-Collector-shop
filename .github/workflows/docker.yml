@@ -21,18 +21,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - service: Article
+          - service: User
             port: 8081
-          - service: Commande
+          - service: Catalog
             port: 8082
-          - service: Dashboard
+          - service: Order
             port: 8083
-          - service: Message
-            port: 8084
-          - service: Moderation
-            port: 8085
           - service: Notification
-            port: 8086
+            port: 8084
 
     env:
       SERVICE: ${{ matrix.service }}

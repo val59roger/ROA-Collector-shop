@@ -1,0 +1,76 @@
+{
+  "realm": "collector-shop",
+  "enabled": true,
+  "registrationAllowed": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "ARTICLE_READ"
+      },
+      {
+        "name": "ARTICLE_CREATE"
+      },
+      {
+        "name": "ARTICLE_UPDATE"
+      },
+      {
+        "name": "ARTICLE_DELETE"
+      },
+      {
+        "name": "USER",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "ARTICLE_READ",
+            "ARTICLE_CREATE",
+            "ARTICLE_UPDATE"
+          ]
+        }
+      },
+      {
+        "name": "ADMIN",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "USER",
+            "ARTICLE_CREATE",
+            "ARTICLE_UPDATE",
+            "ARTICLE_DELETE"
+          ]
+        }
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "collector-front",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:4200/*",
+        "https://oauth.pstmn.io/v1/callback"
+      ],
+      "webOrigins": ["http://localhost:4200"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "collector-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "collector-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ]
+}

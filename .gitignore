@@ -35,6 +35,7 @@ build/
 ### Secrets et configuration locale ###
 .env
 .env.*
+!.env.example
 
 ### Rapports d'outils de sécurité et de qualité ###
 .scannerwork/
