@@ -32,12 +32,10 @@ Chaque service définit son port dans `src/main/resources/application.properties
 
 | Service | Port | Image |
 |---|---|---|
-| Article | 8081 | `roa-article` |
-| Commande | 8082 | `roa-commande` |
-| Dashboard | 8083 | `roa-dashboard` |
-| Message | 8084 | `roa-message` |
-| Moderation | 8085 | `roa-moderation` |
-| Notification | 8086 | `roa-notification` |
+| User | 8081 | `roa-user` |
+| Catalog | 8082 | `roa-catalog` |
+| Order | 8083 | `roa-order` |
+| Notification | 8084 | `roa-notification` |
 
 Les ports 8080 (Keycloak) et 9092 (Kafka) restent libres pour les futurs composants.
 
@@ -57,36 +55,36 @@ Exemple avec le service Article (adapte le nom et le port, voir le tableau).
 
 | Commande | Action |
 |---|---|
-| `docker build --pull --build-arg SERVICE=Article -t roa-article .` | Construit l'image |
+| `docker build --pull --build-arg SERVICE=User -t roa-user .` | Construit l'image |
 | `docker images` | Liste les images locales |
-| `docker run -d -p 8081:8081 --name roa-article-container roa-article` | Crée et démarre le conteneur en arrière-plan |
+| `docker run -d -p 8081:8081 --name roa-user-container roa-user` | Crée et démarre le conteneur en arrière-plan |
 | `docker ps -a` | Liste les conteneurs et leur état |
-| `docker logs roa-article-container` | Affiche les logs |
-| `docker exec -it roa-article-container sh` | Ouvre un terminal dans le conteneur |
-| `docker stop roa-article-container` | Arrête le conteneur |
-| `docker start roa-article-container` | Redémarre un conteneur arrêté |
-| `docker rm roa-article-container` | Supprime le conteneur arrêté |
-| `docker rmi roa-article` | Supprime l'image |
+| `docker logs roa-user-container` | Affiche les logs |
+| `docker exec -it roa-user-container sh` | Ouvre un terminal dans le conteneur |
+| `docker stop roa-user-container` | Arrête le conteneur |
+| `docker start roa-user-container` | Redémarre un conteneur arrêté |
+| `docker rm roa-user-container` | Supprime le conteneur arrêté |
+| `docker rmi roa-user` | Supprime l'image |
 
-### Construire les 6 images d'un coup
+### Construire les 4 images d'un coup
 
 PowerShell (Windows) :
 ```powershell
-foreach ($s in "Article","Commande","Dashboard","Message","Moderation","Notification") {
+foreach ($s in "User","Catalog","Order","Notification") {
   docker build --pull --build-arg SERVICE=$s -t "roa-$($s.ToLower())" .
 }
 ```
 
 Bash (Linux, macOS, Git Bash) :
 ```bash
-for s in Article Commande Dashboard Message Moderation Notification; do
+for s in User Catalog Order Notification; do
   docker build --pull --build-arg SERVICE=$s -t "roa-$(echo $s | tr '[:upper:]' '[:lower:]')" .
 done
 ```
 
-### Lancer et vérifier les 6 conteneurs (PowerShell)
+### Lancer et vérifier les 4 conteneurs (PowerShell)
 ```powershell
-$ports = @{ Article=8081; Commande=8082; Dashboard=8083; Message=8084; Moderation=8085; Notification=8086 }
+$ports = @{ User=8081; Catalog=8082; Order=8083; Notification=8084 }
 foreach ($s in $ports.Keys) {
   $n = $s.ToLower()
   docker run -d -p "$($ports[$s]):$($ports[$s])" --name "roa-$n-container" "roa-$n"
@@ -105,10 +103,10 @@ service dans un `docker-compose.yml`.
 
 ## Après une modification du code
 ```bash
-docker stop roa-article-container
-docker rm roa-article-container
-docker build --pull --build-arg SERVICE=Article -t roa-article .
-docker run -d -p 8081:8081 --name roa-article-container roa-article
+docker stop roa-user-container
+docker rm roa-user-container
+docker build --pull --build-arg SERVICE=User -t roa-user .
+docker run -d -p 8081:8081 --name roa-user-container roa-user
 ```
 
 ## Vérifier les failles comme la pipeline
@@ -120,8 +118,8 @@ docker run --rm --entrypoint apk roa-article list --installed busybox
 La pipeline publie une image par service, uniquement depuis la branche `main` :
 
 ```bash
-docker pull <utilisateur>/roa-article:latest
-docker pull <utilisateur>/roa-article:<sha-du-commit>
+docker pull <utilisateur>/roa-user:latest
+docker pull <utilisateur>/roa-user:<sha-du-commit>
 ```
 
 Le tag `latest` suit `main`. Le tag avec le SHA permet de retrouver la version

@@ -17,11 +17,9 @@
 
     <!-- Un seul "./mvnw verify" à la racine construit et teste les 6 services -->
     <modules>
-        <module>Article</module>
-        <module>Commande</module>
-        <module>Dashboard</module>
-        <module>Message</module>
-        <module>Moderation</module>
+        <module>User</module>
+        <module>Catalog</module>
+        <module>Order</module>
         <module>Notification</module>
     </modules>
 
@@ -65,6 +63,16 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
     </dependencies>
 
